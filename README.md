@@ -36,7 +36,7 @@ Le code source est structuré de manière modulaire afin d'assurer l'émulation 
 
 La carte électronique est volontairement épurée (aucun capteur embarqué) et repose uniquement sur trois composants principaux :
 
-1. **Microcontrôleur : ESP32-S3-WROOM-1U** (connecteur antenne externe U.FL)
+1. **Microcontrôleur : ESP32-S3-WROOM-1U** (connecteur antenne externe U.FL) -> wifi non implémenté
    * **Modèle utilisé :** `N16R8` (16 Mo Flash / 8 Mo PSRAM).
    * **Compatibilité :** Une version **`N8`** (8 Mo Flash, sans PSRAM) est amplement suffisante pour faire tourner le firmware. Une version **`N16R2`** est également tout à fait compatible si l'on souhaite conserver de la mémoire RAM externe (PSRAM).
 2. **Module Cellulaire : SIMCom A7672E / A7670E**
@@ -57,7 +57,7 @@ La carte électronique est volontairement épurée (aucun capteur embarqué) et 
 * **Passerelle SMS bidirectionnelle :**
   * Transmission des alertes d'intrusion, défauts secteur, autoprotection et états de mise en marche/arrêt envoyés par la centrale vers les numéros enregistrés via le réseau 4G.
   * Réception des commandes SMS envoyées par l'utilisateur (activation/désactivation d'alarme, demande d'état, pilotage sorties) et retransmission immédiate à la centrale.
-* **Gestion des appels vocaux et codes DTMF :** Prise en charge des appels d'alerte sortants et des appels entrants permettant le pilotage à distance via le clavier téléphonique (DTMF).
+* **Gestion des appels vocaux et codes DTMF :** Prise en charge des appels d'alerte sortants et des appels entrants permettant le pilotage à distance via le clavier téléphonique (DTMF). -> TODO!
 * **Supervision réseau & Auto-récupération :** Surveillance permanente de l'enregistrement réseau LTE (`CREG`/`CEREG`), du niveau de signal (`CSQ`) et redémarrage automatique du modem via `PWRKEY`/`RESET` en cas de blocage.
 * **Continuité de service sur batterie :** Gestion intelligente de la charge et du maintien de tension via le circuit **MCP73833**.
 
@@ -72,11 +72,9 @@ Le firmware implémente un parseur et un traducteur de commandes AT permettant d
 | :--- | :--- |
 | `AT` | Test de présence et synchronisation de l'interface série (réponse `OK`). |
 | `ATE0` / `ATE1` | Activation / désactivation de l'écho local des commandes. |
-| `ATZ` | Réinitialisation de la configuration du modem aux paramètres par défaut. |
 | `ATI` / `AT+CGMI` / `AT+CGMM` | Identification du fabricant et du modèle de modem simulé/réel. |
 | `AT+CGSN` | Lecture du numéro IMEI du module LTE. |
 | `AT+CMEE` | Configuration du format des rapports d'erreurs (numérique ou textuel). |
-| `AT&W` | Sauvegarde de la configuration courante. |
 
 ### 2. Gestion de la Carte SIM & Réseau Cellulaire
 | Commande AT | Description & Rôle dans le système |
@@ -85,20 +83,18 @@ Le firmware implémente un parseur et un traducteur de commandes AT permettant d
 | `AT+CSQ` | Interrogation de la qualité du signal réseau (RSSI / BER) transmise à la centrale. |
 | `AT+CREG?` / `AT+CEREG?` | Vérification de l'état d'enregistrement sur le réseau cellulaire (2G/4G LTE). |
 | `AT+COPS?` | Lecture de l'opérateur réseau actuel (Orange, SFR, Bouygues, Free, etc.). |
-| `AT+CCLK?` | Récupération de l'heure et de la date réseau (NITZ). |
 
 ### 3. Gestion des SMS (Envoi & Réception)
 | Commande AT | Description & Rôle dans le système |
 | :--- | :--- |
 | `AT+CMGF=1` | Configuration du mode SMS en format Texte (*Text Mode*). |
-| `AT+CSCS` | Sélection du jeu de caractères (ex: `"GSM"`, `"IRA"`). |
 | `AT+CNMI` | Configuration des notifications d'arrivée de nouveaux SMS (`+CMTI`). |
 | `AT+CMGS` | Envoi d'un SMS d'alerte ou de compte-rendu depuis la centrale Somfy vers le destinataire. |
 | `AT+CMGR` | Lecture d'un SMS reçu en mémoire pour transmission à la centrale. |
 | `AT+CMGL` | Listage des messages SMS stockés. |
 | `AT+CMGD` | Suppression des SMS traités afin d'éviter la saturation de la mémoire SIM/modem. |
 
-### 4. Gestion des Appels Vocaux & Audio / DTMF
+### 4. Gestion des Appels Vocaux & Audio / DTMF -> TODO!
 | Commande AT | Description & Rôle dans le système |
 | :--- | :--- |
 | `ATD<num>;` | Émission d'un appel vocal d'alerte vers un numéro programmé. |
@@ -137,9 +133,9 @@ Le firmware implémente un parseur et un traducteur de commandes AT permettant d
 
 5. **⚠️ Passer la carte en mode Boot (Téléchargement) :**
    Avant de lancer le flashage sur une carte vierge ou si l'auto-reset n'est pas câblé sur l'interface USB :
-   * Maintenez le bouton **`BOOT`** (GPIO0 à la masse) enfoncé.
-   * Appuyez brièvement sur le bouton **`RESET` (`EN`)** (ou mettez la carte sous tension).
-   * Relâchez le bouton **`BOOT`**. La carte est maintenant prête à recevoir le firmware.
+   * Relier les pads **`BOOT`** (GPIO0 à la masse) enfoncé.
+   * Mettre la carte sous tension via le connecteur USB.
+   * Deconnecter **`BOOT`**. La carte est maintenant prête à recevoir le firmware.
 
 6. **Flasher et ouvrir le moniteur série :**
    Sélectionnez le port COM associé à la carte dans VS Code, puis cliquez sur `ESP-IDF: Flash, Build and Monitor` ou exécutez :
@@ -156,6 +152,7 @@ Avant de compiler pour votre installation, vérifiez les paramètres de configur
 * **Code PIN de la carte SIM :** Renseignez le code PIN si celui-ci n'a pas été désactivé au préalable sur la carte SIM.
 * **Brochage UART :** Vérifiez que les broches TX/RX attribuées à la centrale Somfy et au module A7672E/A7670E dans `hw_config.h` correspondent à votre révision de PCB.
 * **Niveau de logs :** Ajustable via `esp_log_level_set` dans `main.c` pour le débogage série.
+* **Niveau de logs BEBUG :** pour activer les log de debug, mettre **#define DBG_MODE** dans hw_config.h
 
 ---
 
